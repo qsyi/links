@@ -30,10 +30,10 @@ const photo = { since: 0, progress: () => null, x: 0, y: 0, k: 0 };
 precision highp float; out vec4 o;
 uniform sampler2D A,Ad,B,Bd; uniform vec4 ra,rb; uniform vec2 R,m; uniform vec3 s,f;
 vec3 look(sampler2D t,sampler2D d,vec4 r,vec2 p){
-  p=(p-R*.5)/1.012+R*.5; vec2 q=(p-r.xy)/r.zw, g=m*R.x*.022/r.zw; float h=.5;
+  p=(p-R*.5)/1.012+R*.5; vec2 q=(p-r.xy)/r.zw, g=m*R.x*.012/r.zw; float h=.5;
   for(int i=0;i<4;i++) h=mix(h,texture(d,q-g*(h-.45)).r,.7);
   q-=g*(h-.45);
-  float l=min(R.x,R.y), b=f.z*smoothstep(.16,.62,distance(p,f.xy)/l)*l*.0085;
+  float l=min(R.x,R.y), b=f.z*smoothstep(.34,1.,distance(p,f.xy)/l)*l*.0062;
   if(b<.4) return texture(t,q).rgb;
   vec3 a=vec3(0); for(int i=0;i<24;i++){float k=sqrt((float(i)+.5)/24.)*b,w=float(i)*2.39996; a+=texture(t,q+vec2(cos(w),sin(w))*k/r.zw).rgb;} return a/24.;
 }
