@@ -1,3 +1,18 @@
+/* ダーク / ライト。選ぶまでは端末の設定に合わせ、選んだら次からもそれで開く */
+const theme = { light: document.documentElement.dataset.theme === 'light' };
+(() => {
+  const b = document.querySelector('.theme'), os = matchMedia('(prefers-color-scheme: light)');
+  const saved = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
+  const set = light => {
+    theme.light = light; document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    document.querySelector('meta[name=theme-color]').content = light ? '#F1F1F8' : '#1C1C26';
+    b.setAttribute('aria-label', light ? 'ダークモードにする' : 'ライトモードにする'); dispatchEvent(new Event('theme'));
+  };
+  b.onclick = () => { set(!theme.light); try { localStorage.setItem('theme', theme.light ? 'light' : 'dark'); } catch {} };
+  os.addEventListener('change', () => { if (!saved()) set(os.matches); });
+  set(theme.light);
+})();
+
 /* 次の写真までの進み具合(切り替え中は null)と、ピントの位置 */
 const photo = { since: 0, progress: () => null, x: 0, y: 0, k: 0 };
 
@@ -7,7 +22,9 @@ const photo = { since: 0, progress: () => null, x: 0, y: 0, k: 0 };
   /* [ファイル, 顔の中心の横位置, 縦位置] (画像の左上0〜右下1) */
   const files = [['s1', .54, .72], ['s4', .47, .63], ['s5', .56, .5]];
   const load = src => Object.assign(new Image, { src });
-  const pics = files.map(([n, fx, fy]) => ({ img: load(n + '.webp'), dep: load(n + 'd.webp'), fx, fy }));
+  /* ライトは背景だけ明るい s*l.webp。使うモードの分だけ読み込む */
+  const sets = {}, album = () => sets[theme.light] ??= files.map(([n, fx, fy]) => ({ img: load(n + (theme.light ? 'l' : '') + '.webp'), dep: load(n + 'd.webp'), fx, fy }));
+  let pics = album();
   const ready = p => p.ok ??= Promise.all([p.img.decode(), gl && p.dep.decode()]).then(() => { if (gl) { p.tex = tex(p.img); p.map = tex(p.dep); } }).catch(() => { p.ok = null; });
   const HOLD = 8000;
   let cur = 0, timer, run = 0, cut = null, loop = false, last = 0;
@@ -28,7 +45,7 @@ const photo = { since: 0, progress: () => null, x: 0, y: 0, k: 0 };
     sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}');
     sh(gl.FRAGMENT_SHADER, `#version 300 es
 precision highp float; out vec4 o;
-uniform sampler2D A,Ad,B,Bd; uniform vec4 ra,rb; uniform vec2 R,m; uniform vec3 s,f;
+uniform sampler2D A,Ad,B,Bd; uniform vec4 ra,rb; uniform vec2 R,m; uniform vec3 s,f,v;
 vec3 look(sampler2D t,sampler2D d,vec4 r,vec2 p){
   p=(p-R*.5)/1.012+R*.5; vec2 q=(p-r.xy)/r.zw, g=m*R.x*.012/r.zw; float h=.5;
   for(int i=0;i<4;i++) h=mix(h,texture(d,q-g*(h-.45)).r,.7);
@@ -41,7 +58,7 @@ void main(){
   vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);
   if(p.y<s.y) o=vec4(look(B,Bd,rb,p),1);
   else if(p.y>=s.x) o=vec4(look(A,Ad,ra,p),1);
-  else o=vec4(p.y>=s.x-s.z?vec3(.941,.647,.741):vec3(.063,.063,.094),1);
+  else o=vec4(p.y>=s.x-s.z?vec3(.941,.647,.741):v,1);
 }`);
     gl.linkProgram(pr); gl.useProgram(pr); u = n => gl.getUniformLocation(pr, n); ['A', 'Ad', 'B', 'Bd'].forEach((n, i) => gl.uniform1i(u(n), i));
     const names = {}; const find = u; u = n => names[n] ??= find(n);
@@ -58,12 +75,12 @@ void main(){
       if (!from.tex || !dest.tex) return;
       const d = W / (btn.clientWidth || 1); gl.viewport(0, 0, W, H);
       [from.tex, from.map, dest.tex, dest.map].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
-      gl.uniform4f(u('ra'), ...box(from)); gl.uniform4f(u('rb'), ...box(dest)); gl.uniform2f(u('R'), W, H); gl.uniform2f(u('m'), at.mx, at.my); gl.uniform3f(u('s'), a, b, e); gl.uniform3f(u('f'), photo.x * d, photo.y * d, photo.k);
+      gl.uniform4f(u('ra'), ...box(from)); gl.uniform4f(u('rb'), ...box(dest)); gl.uniform2f(u('R'), W, H); gl.uniform2f(u('m'), at.mx, at.my); gl.uniform3f(u('s'), a, b, e); gl.uniform3f(u('f'), photo.x * d, photo.y * d, photo.k); gl.uniform3f(u('v'), ...(theme.light ? [.824, .843, .953] : [.063, .063, .094]));
       gl.drawArrays(gl.TRIANGLES, 0, 3); return;
     }
     const put = (p, y, h) => { if (h <= 0) return; x.save(); x.beginPath(); x.rect(0, y, W, h); x.clip(); x.drawImage(p.img, ...box(p)); x.restore(); };
     put(dest, 0, b); put(from, a, H - a);
-    if (a > b) { x.fillStyle = '#101018'; x.fillRect(0, b, W, a - b); x.fillStyle = '#F0A5BD'; x.fillRect(0, a - e, W, e); }
+    if (a > b) { x.fillStyle = theme.light ? '#D2D7F3' : '#101018'; x.fillRect(0, b, W, a - b); x.fillStyle = '#F0A5BD'; x.fillRect(0, a - e, W, e); }
   };
   const frame = t => {
     const dt = Math.min(50, Math.max(0, t - last)), g = 1 - Math.exp(-dt / 160); last = t;
@@ -96,13 +113,18 @@ void main(){
   document.documentElement.addEventListener('pointerleave', () => { to.mx = to.my = to.k = 0; wake(); });
   new ResizeObserver(fit).observe(btn);
   ready(pics[0]).then(() => { fit(); next(); });
+  /* モードを変えたら、同じ写真のもう一方の版に入れ替える */
+  addEventListener('theme', async () => {
+    pics = album(); const id = ++run; clearTimeout(timer); photo.since = 0;
+    await ready(pics[cur]); if (id !== run) return; cut = null; fit(); next();
+  });
   btn.onclick = go;
 })();
 
 /* 画面の枠: 四隅の線、次の写真まで細い線の上を走る光、カーソルを合わせたリンクを指す縦の目盛り */
 (() => {
   const c = document.querySelector('.finder'), x = c.getContext('2d'), pic = document.querySelector('.pic'), side = document.querySelector('.side');
-  const WHITE = '#F4F4FA', PINK = [240, 165, 189], ITEMS = '.links a';
+  const WHITE = [244, 244, 250], DARK = [26, 26, 46], PINK = [240, 165, 189], ITEMS = '.links a';
   let l, t, r, b, W, H, phone, p = 0;
   const fit = () => {
     const d = Math.min(devicePixelRatio, 2); phone = innerWidth <= 800; const m = phone ? 10 : 20; W = c.clientWidth; H = c.clientHeight; c.width = W * d; c.height = H * d;
@@ -110,6 +132,8 @@ void main(){
     l = t = m + .5; r = Math.round(W) - m - .5; b = Math.round(H) - m - .5;
   };
   const rgb = a => `rgb(${a.map(Math.round)})`;
+  /* ライトでは濃い線、ダークでは白い線(影も合わせる) */
+  const ink = () => { x.shadowColor = theme.light ? '#F1F1F8' : '#14141C'; return theme.light ? DARK : WHITE; };
   const line = (col, ...pts) => { x.strokeStyle = col; x.beginPath(); pts.forEach(([a, e]) => x.lineTo(a, e)); x.stroke(); };
   const needle = (col, ...pts) => { x.fillStyle = col; x.beginPath(); pts.forEach(([a, e]) => x.lineTo(a, e)); x.fill(); };
 
@@ -117,11 +141,11 @@ void main(){
   const time = () => {
     p = photo.progress() ?? p * .8;
     const L = l, R = phone ? r : pic.clientWidth - 24.5, y = phone ? t : b, w = Math.min(280, (R - L) * .6), a = (L + R - w) / 2, h = a + w * p, tail = 70, from = Math.max(a, h - tail);
-    x.save(); x.lineWidth = 1; x.globalAlpha = .5; line(WHITE, [a, y], [a + w, y]); x.globalAlpha = 1;
-    const g = x.createLinearGradient(h - tail, 0, h, 0); g.addColorStop(0, '#F0A5BD00'); g.addColorStop(.8, '#F0A5BD'); g.addColorStop(1, '#FFFFFF');
+    x.save(); x.lineWidth = 1; x.globalAlpha = .5; const on = ink(), pale = on === DARK, tip = pale ? '#A8476A' : '#FFFFFF'; line(rgb(on), [a, y], [a + w, y]); x.globalAlpha = 1;
+    const g = x.createLinearGradient(h - tail, 0, h, 0); g.addColorStop(0, pale ? '#D4809A00' : '#F0A5BD00'); g.addColorStop(.8, pale ? '#D4809A' : '#F0A5BD'); g.addColorStop(1, tip);
     x.lineWidth = 2; if (h > from) line(g, [from, y], [h, y]);
     /* 暗い影を敷いてから光らせる(明るい写真の上でも見えるように) */
-    x.fillStyle = '#fff'; x.beginPath(); x.arc(h, y, 2, 0, 7); x.fill(); x.shadowColor = '#F0A5BD'; x.shadowBlur = 10; x.fill(); x.restore();
+    x.fillStyle = tip; x.beginPath(); x.arc(h, y, 2, 0, 7); x.fill(); x.shadowColor = '#F0A5BD'; x.shadowBlur = 10; x.fill(); x.restore();
   };
 
   /* 長い線が各リンクの高さ。合わせたリンクへ針が動き、まわりの線が伸びて項目の色になる */
@@ -129,7 +153,7 @@ void main(){
   const pick = e => { over = e.pointerType === 'touch' ? null : e.target.closest?.(ITEMS) ?? null; };
   side.addEventListener('pointerover', pick); side.addEventListener('pointerleave', () => { over = null; });
   side.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) over = e.target.closest(ITEMS); }); side.addEventListener('focusout', () => { over = null; });
-  const tone = el => { const h = getComputedStyle(el).getPropertyValue('--c').trim(); return h ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) * .6 + 255 * .4) : PINK; };
+  const tone = el => { const h = getComputedStyle(el).getPropertyValue('--c').trim(); return h ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) * (theme.light ? 1 : .6) + (theme.light ? 0 : 255 * .4)) : PINK; };
   const menu = dt => {
     const mid = el => { const q = el.getBoundingClientRect(); return q.top + q.height / 2; };
     const ys = [...side.querySelectorAll(ITEMS)].map(mid); if (!ys.length) return;
@@ -140,7 +164,8 @@ void main(){
       for (let n = 0; n < 4; n++) { const h = dt / 4000; v += ((to - ny) * 420 - v * 30) * h; ny += v * h; }
       col = col.map((a, i) => a + (goal[i] - a) * (1 - Math.exp(-dt / 70)));
     }
-    const tick = (y, len) => { const near = ny === null ? 0 : k * Math.exp(-(((y - ny) / 20) ** 2)); x.globalAlpha = .6 + .4 * near; line(rgb([244, 244, 250].map((a, i) => a + (col[i] - a) * near)), [r, y], [r - len - 8 * near, y]); };
+    const base = ink();
+    const tick = (y, len) => { const near = ny === null ? 0 : k * Math.exp(-(((y - ny) / 20) ** 2)); x.globalAlpha = .6 + .4 * near; line(rgb(base.map((a, i) => a + (col[i] - a) * near)), [r, y], [r - len - 8 * near, y]); };
     for (let y = ys[0]; y <= ys.at(-1) + .1; y += 9) if (!ys.some(q => Math.abs(q - y) < 5)) tick(y, 6);
     ys.forEach(y => tick(y, 12));
     if (k > .02) { x.globalAlpha = k; needle(rgb(col), [r - 23, ny], [r - 30, ny - 4], [r - 30, ny + 4]); }
@@ -150,13 +175,13 @@ void main(){
   /* 写真の上では、カーソルのまわりに小さな枠が寄ってピントが合う */
   const focus = () => {
     const k = photo.k; if (k < .01) return; const q = pic.getBoundingClientRect(), cx = q.left + photo.x, cy = q.top + photo.y, h = 42 + 34 * (1 - k);
-    x.globalAlpha = k; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) line(WHITE, [cx + i * (h - 11), cy + j * h], [cx + i * h, cy + j * h], [cx + i * h, cy + j * (h - 11)]); x.globalAlpha = 1;
+    const on = rgb(ink()); x.globalAlpha = k; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) line(on, [cx + i * (h - 11), cy + j * h], [cx + i * h, cy + j * h], [cx + i * h, cy + j * (h - 11)]); x.globalAlpha = 1;
   };
   let last = performance.now();
   const frame = now => {
     const dt = Math.min(50, Math.max(0, now - last)); last = now;
     x.clearRect(0, 0, W, H);
-    for (const [a, e, i, j] of [[l, t, 22, 22], [r, t, -22, 22], [r, b, -22, -22], [l, b, 22, -22]]) line(WHITE, [a + i, e], [a, e], [a, e + j]);
+    for (const [a, e, i, j] of [[l, t, 22, 22], [r, t, -22, 22], [r, b, -22, -22], [l, b, 22, -22]]) line(rgb(ink()), [a + i, e], [a, e], [a, e + j]);
     time(); focus(); if (!phone) menu(dt);
     requestAnimationFrame(frame);
   };
@@ -167,13 +192,13 @@ void main(){
 (() => {
   const c = document.querySelector('.swarm'), x = c.getContext('2d');
   const heart = new Path2D('M0 9C-2.4 5.2 -7.8 1.8 -7.8 -3.6C-7.8 -8.9 -2.1 -9.4 0 -4C2.1 -9.4 7.8 -8.9 7.8 -3.6C7.8 1.8 2.4 5.2 0 9Z');
-  const col = ['#E29CB2', '#E29CB2', '#F5C3D2', '#7B87E0', '#EDEDF5'];
+  const DARK = ['#E29CB2', '#E29CB2', '#F5C3D2', '#7B87E0', '#EDEDF5'], PALE = ['#D4809A', '#D4809A', '#E29CB2', '#4A58C4', '#C0607E'];
   const GAP = 44, MAX = 24;
   let mx, my, gone = 0, run = false, last = 0, hs = [];
   const fit = () => { const d = Math.min(devicePixelRatio, 2); c.width = innerWidth * d; c.height = innerHeight * d; x.setTransform(d, 0, 0, d, 0, 0); };
   const born = (px, py) => {
     if (hs.length >= MAX) hs.shift();
-    const a = Math.random() * 6.28, k = .2 + Math.random() * .4;
+    const a = Math.random() * 6.28, k = .2 + Math.random() * .4, col = theme.light ? PALE : DARK;
     hs.push({ x: px + Math.cos(a) * 8, y: py + Math.sin(a) * 8, vx: Math.cos(a) * k, vy: Math.sin(a) * k,
       a, s: .25 + Math.random() ** 1.6 * .5, age: 0, life: 800 + Math.random() * 700, c: col[Math.random() * col.length | 0] });
   };
@@ -347,12 +372,16 @@ const sound = (() => {
   let W, H, em, ink, D = 1, my = 0;
 
   const strip = document.createElement('canvas'); strip.width = 256; strip.height = 1;
-  const g = strip.getContext('2d'), l = g.createLinearGradient(0, 0, 256, 0);
-  [[0, '#F6CDD9'], [.22, '#E29CB2'], [.55, '#9C8FD0'], [.8, '#6470CC'], [1, '#363D78']].forEach(a => l.addColorStop(...a)); g.fillStyle = l; g.fillRect(0, 0, 256, 1);
+  const g = strip.getContext('2d');
+  const dye = () => {
+    const l = g.createLinearGradient(0, 0, 256, 0);
+    (theme.light ? [[0, '#EDB5C6'], [.22, '#D4809A'], [.55, '#9C8FD0'], [.8, '#8792E4'], [1, '#C6CCF2']]
+      : [[0, '#F6CDD9'], [.22, '#E29CB2'], [.55, '#9C8FD0'], [.8, '#6470CC'], [1, '#363D78']]).forEach(a => l.addColorStop(...a)); g.fillStyle = l; g.fillRect(0, 0, 256, 1);
+  };
 
   /* 1文字ずつ描いて、行ごとの文字の区間 [始まり, 終わり, ...] を覚える */
   function build() {
-    c.remove(); h1.style.color = '';
+    dye(); c.remove(); h1.style.color = '';
     const box = h1.getBoundingClientRect(), st = getComputedStyle(h1), fs = parseFloat(st.fontSize), pad = fs * .3, d = Math.min(devicePixelRatio, 2);
     const mark = document.createElement('span'); mark.style.cssText = 'display:inline-block;width:0;height:0'; h1.append(mark);
     const base = mark.getBoundingClientRect().bottom - box.top; mark.remove();
@@ -360,7 +389,7 @@ const sound = (() => {
     const w = side.getBoundingClientRect().right - box.left + 20, h = box.height + pad * 2;
     D = d; em = fs * d; W = c.width = src.width = Math.round(w * d); H = c.height = src.height = Math.round(h * d);
     Object.assign(c.style, { left: '-20px', top: -pad + 'px', width: w + 'px', height: h + 'px' });
-    s.font = `${st.fontWeight} ${em}px "Host Grotesk"`; s.fillStyle = '#E29CB2';
+    s.font = `${st.fontWeight} ${em}px "Host Grotesk"`; s.fillStyle = st.color;
     const put = i => s.fillText(text[i], (left[i] + 20) * d, (base + pad) * d);
     ink = [...text].map((_, n) => {
       s.clearRect(0, 0, W, H); put(n);
@@ -413,6 +442,6 @@ const sound = (() => {
   addEventListener('pointerup', e => { if (e.pointerType === 'touch') touch(e); }); document.documentElement.addEventListener('pointerleave', touch);
 
   document.fonts.load('600 100px "Host Grotesk"', text).then(() => {
-    build(); let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; build(); } });
+    build(); addEventListener('theme', build); let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; build(); } });
   });
 })();
