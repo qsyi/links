@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qsyi リンク集</title>
+<meta name="description" content="qsyiのリンク集。改変メモ、SoundCloud、BOOTH、VRChat、GitHub。">
+<meta name="theme-color" content="#1C1C26">
+<meta property="og:title" content="qsyi リンク集">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <button class="pic" aria-label="次の画像"><canvas></canvas></button>
+  <div class="side">
+    <h1>qsyi</h1>
+    <div class="mid">
+    <ul class="links">
+      <li><a style="--c:#0D7F38" href="https://scrapbox.io/qsyi/Top:%E6%94%B9%E5%A4%89%E8%A6%9A%E6%9B%B8" target="_blank" rel="noopener">改変メモ</a></li>
+      <li><a style="--c:#CC4400" href="https://soundcloud.com/qsyi_vrc" target="_blank" rel="noopener">SoundCloud</a></li>
+      <li><a style="--c:#D0343A" href="https://qsyi.booth.pm/" target="_blank" rel="noopener">BOOTH</a></li>
+      <li><a style="--c:#0B7A94" href="https://vrchat.com/home/user/usr_8ce540f1-e1d0-4e5f-add7-0727d47279f7" target="_blank" rel="noopener">VRChat</a></li>
+      <li><a style="--c:#4A535E" href="https://github.com/qsyi" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
+    <ol class="set" aria-label="セットリスト" hidden></ol>
+    </div>
+    <section class="player" aria-label="SoundCloud">
+      <div class="now">
+        <button class="play" aria-label="再生"><svg viewBox="0 0 24 24"><path d="M6 3.5v17l14-8.5z"/></svg></button>
+        <div class="t"><a href="https://soundcloud.com/qsyi_vrc" target="_blank" rel="noopener">SoundCloud</a><span class="bar"><i></i></span></div>
+        <div class="vol">
+          <button class="mute" aria-label="ミュート" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wv" d="M16 8.5a5 5 0 0 1 0 7M18.6 5.5a9 9 0 0 1 0 13"/><path class="x" d="M16.5 9.5l5 5m0-5l-5 5"/></svg></button>
+          <input type="range" min="0" max="100" value="70" aria-label="音量">
+        </div>
+      </div>
+      <ol class="tracks"></ol>
+      <iframe title="SoundCloudプレーヤー" tabindex="-1" aria-hidden="true" allow="autoplay; encrypted-media" src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Fusers%2F613832001&amp;auto_play=false"></iframe>
+    </section>
+  </div>
+</main>
+<canvas class="finder" aria-hidden="true"></canvas>
+<canvas class="swarm" aria-hidden="true"></canvas>
+<script src="https://w.soundcloud.com/player/api.js"></script>
+<script src="sets.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
